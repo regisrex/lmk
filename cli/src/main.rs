@@ -19,7 +19,7 @@ enum Cmd {
     /// Spawn a command, watch it, and notify when it finishes
     About {
         /// lmk backend URL
-        #[arg(long, default_value = "http://localhost:3000")]
+        #[arg(long, default_value = "https://lmk.regiis.dev")]
         server: String,
         /// how often to send heartbeats (e.g. "30s", "10m", "1h")
         #[arg(long, default_value = "10m")]
