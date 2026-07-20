@@ -1,0 +1,45 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum SessionStatus {
+  ACTIVE
+  COMPLETED
+  FAILED
+  EXPIRED
+}
+
+model Session {
+  id              String         @id @default(uuid())
+  code            String         @unique
+  pid             Int
+  command         String
+  hostname        String
+  status          SessionStatus  @default(ACTIVE)
+  cpu             Float?
+  memoryBytes     BigInt?
+  lastHeartbeatAt DateTime?
+  completedAt     DateTime?
+  exitCode        Int?
+  createdAt       DateTime       @default(now())
+  expiresAt       DateTime
+  subscriptions   Subscription[]
+}
+
+model Subscription {
+  id        String   @id @default(uuid())
+  sessionId String
+  session   Session  @relation(fields: [sessionId], references: [id])
+  endpoint  String
+  auth      String
+  p256dh    String
+  createdAt DateTime @default(now())
+}
