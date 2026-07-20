@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Status = "idle" | "connecting" | "connected" | "error";
 
@@ -36,21 +36,26 @@ function GitHubIcon() {
   );
 }
 
-export default function Home() {
+function PairModal({ onClose }: { onClose: () => void }) {
   const [code, setCode] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState("");
   const [command, setCommand] = useState("");
-  const [copied, setCopied] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  async function copyInstallCommand() {
-    await navigator.clipboard.writeText(INSTALL_COMMAND);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  }
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
 
-  async function connect(event: FormEvent) {
-    event.preventDefault();
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  async function submit(fullCode: string) {
     setStatus("connecting");
     setMessage("");
 
@@ -79,7 +84,7 @@ export default function Home() {
       const res = await fetch("/api/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, subscription: subscription.toJSON() }),
+        body: JSON.stringify({ code: fullCode, subscription: subscription.toJSON() }),
       });
       const data = await res.json();
 
@@ -93,6 +98,60 @@ export default function Home() {
       setStatus("error");
       setMessage(err instanceof Error ? err.message : "Something went wrong.");
     }
+  }
+
+  function onCodeChange(value: string) {
+    const digits = value.replace(/\D/g, "").slice(0, 5);
+    setCode(digits);
+    if (digits.length === 5 && status !== "connecting") {
+      submit(digits);
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
+          ×
+        </button>
+
+        {status === "connected" ? (
+          <div className="modal-connected">
+            <p className="big">✅ Connected</p>
+            <p>You will receive notifications for:</p>
+            {command && <p className="command">{command}</p>}
+          </div>
+        ) : (
+          <>
+            <input
+              ref={inputRef}
+              className="code-input"
+              inputMode="numeric"
+              pattern="[0-9]{5}"
+              maxLength={5}
+              placeholder="00000"
+              value={code}
+              disabled={status === "connecting"}
+              onChange={(e) => onCodeChange(e.target.value)}
+              autoFocus
+            />
+            {status === "connecting" && <p className="subtitle">Connecting…</p>}
+            {status === "error" && <p className="error">{message}</p>}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function Home() {
+  const [copied, setCopied] = useState(false);
+  const [pairOpen, setPairOpen] = useState(false);
+
+  async function copyInstallCommand() {
+    await navigator.clipboard.writeText(INSTALL_COMMAND);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
   }
 
   return (
@@ -164,33 +223,12 @@ export default function Home() {
 
       <section className="pairing">
         <p className="section-label">Pair your phone</p>
-
-        {status === "connected" ? (
-          <div className="card">
-            <p className="big">✅ Connected</p>
-            <p>You will receive notifications for:</p>
-            {command && <p className="command">{command}</p>}
-          </div>
-        ) : (
-          <form className="card" onSubmit={connect}>
-            <p className="subtitle">Enter the code shown in your terminal.</p>
-            <input
-              className="code-input"
-              inputMode="numeric"
-              pattern="[0-9]{5}"
-              maxLength={5}
-              placeholder="00000"
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 5))}
-              required
-            />
-            <button type="submit" className="btn btn-primary" disabled={status === "connecting" || code.length !== 5}>
-              {status === "connecting" ? "Connecting…" : "Enable notifications"}
-            </button>
-            {status === "error" && <p className="error">{message}</p>}
-          </form>
-        )}
+        <button type="button" className="btn btn-primary" onClick={() => setPairOpen(true)}>
+          Enter pairing code
+        </button>
       </section>
+
+      {pairOpen && <PairModal onClose={() => setPairOpen(false)} />}
     </main>
   );
 }
