@@ -169,7 +169,10 @@ export default function Home() {
           done — no accounts, no app install, just a five-digit code.
         </p>
         <div className="cta-row">
-          <button type="button" className="btn btn-primary" onClick={copyInstallCommand}>
+          <button type="button" className="btn btn-primary" onClick={() => setPairOpen(true)}>
+            Enter pairing code
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={copyInstallCommand}>
             {copied ? "Copied!" : "Copy install command"}
           </button>
           <a
@@ -219,13 +222,6 @@ export default function Home() {
           </div>
           <pre className="terminal-body">{TERMINAL_DEMO}</pre>
         </div>
-      </section>
-
-      <section className="pairing">
-        <p className="section-label">Pair your phone</p>
-        <button type="button" className="btn btn-primary" onClick={() => setPairOpen(true)}>
-          Enter pairing code
-        </button>
       </section>
 
       {pairOpen && <PairModal onClose={() => setPairOpen(false)} />}
