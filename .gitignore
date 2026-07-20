@@ -1,0 +1,9 @@
+cli/target
+
+web/node_modules
+web/.next
+web/.env
+web/.env.local
+
+/.env
+/.env.local
