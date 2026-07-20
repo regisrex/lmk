@@ -86,8 +86,38 @@ async fn main() -> Result<()> {
     }
 }
 
+const SHELLS: &[&str] = &["bash", "sh", "zsh", "dash", "ksh", "fish"];
+const SHELL_BUILTINS: &[&str] = &["cd", "export", "source", "alias", "unset", "exit", "eval"];
+const SHELL_METACHARACTERS: &[&str] = &["&&", "||", "|", ";", ">", "<"];
+
+/// lmk spawns `program` directly (no shell), so shell builtins and shell syntax
+/// don't do what they'd do at an interactive prompt. Warn instead of silently
+/// "succeeding" at nothing (e.g. macOS ships a standalone `/usr/bin/cd` that's a
+/// no-op outside a shell) or failing with a confusing ENOENT. Skip the check
+/// entirely if `program` is itself a shell — e.g. `lmk about -- bash -c "..."`
+/// is exactly the correct way to run shell syntax, not a mistake to warn about.
+fn warn_if_needs_a_shell(command_parts: &[String]) {
+    let program = &command_parts[0];
+    let joined = command_parts.join(" ");
+    if SHELLS.contains(&program.as_str()) {
+        return;
+    }
+    let needs_shell = SHELL_BUILTINS.contains(&program.as_str())
+        || command_parts
+            .iter()
+            .any(|part| SHELL_METACHARACTERS.contains(&part.as_str()) || part.contains(' '));
+
+    if needs_shell {
+        eprintln!(
+            "warning: lmk runs '{program}' directly, not through a shell — shell builtins (like cd) and operators (&&, |, ;, ...) won't behave as expected."
+        );
+        eprintln!("         to run this as a shell command instead: lmk about -- bash -c \"{joined}\"\n");
+    }
+}
+
 async fn run_about(server: String, interval: String, command_parts: Vec<String>) -> Result<()> {
     let interval = parse_duration(&interval)?;
+    warn_if_needs_a_shell(&command_parts);
     let program = &command_parts[0];
     let args = &command_parts[1..];
 
@@ -97,7 +127,15 @@ async fn run_about(server: String, interval: String, command_parts: Vec<String>)
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .spawn()
-        .with_context(|| format!("failed to start '{program}'"))?;
+        .with_context(|| {
+            if program.contains(' ') {
+                format!(
+                    "failed to start '{program}' — this looks like a whole shell command that got passed as one quoted argument. Pass each word separately (lmk about docker ps), or run it through a shell (lmk about -- bash -c \"{program}\")"
+                )
+            } else {
+                format!("failed to start '{program}'")
+            }
+        })?;
 
     let pid = child.id().context("spawned process has no pid")?;
     let command_str = command_parts.join(" ");

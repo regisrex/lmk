@@ -1,4 +1,5 @@
 cli/target
+cli/node_modules
 
 web/node_modules
 web/.next
