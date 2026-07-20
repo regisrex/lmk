@@ -1,7 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { SESSION_TTL_MINUTES } from "@/lib/config";
+import { notifySubscribers } from "@/lib/push";
 
 const TERMINAL_EVENTS = { completed: "COMPLETED", failed: "FAILED" } as const;
+
+function formatRuntime(createdAt: Date): string {
+  const minutes = Math.max(1, Math.round((Date.now() - createdAt.getTime()) / 60000));
+  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+}
 
 export async function POST(request: Request) {
   const body = await request.json();
@@ -22,6 +28,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "session is no longer active" }, { status: 409 });
   }
 
+  const runtime = formatRuntime(session.createdAt);
+
   if (event === "heartbeat") {
     await prisma.session.update({
       where: { code },
@@ -32,6 +40,11 @@ export async function POST(request: Request) {
         expiresAt: new Date(Date.now() + SESSION_TTL_MINUTES * 60 * 1000),
       },
     });
+    await notifySubscribers(session.id, {
+      title: "🔄 Process still running",
+      body: `${session.command}\nRuntime: ${runtime}${typeof cpu === "number" ? `\nCPU: ${Math.round(cpu)}%` : ""}`,
+      tag: session.code,
+    });
   } else {
     await prisma.session.update({
       where: { code },
@@ -40,6 +53,13 @@ export async function POST(request: Request) {
         completedAt: new Date(),
         exitCode: typeof exitCode === "number" ? exitCode : undefined,
       },
+    });
+    const title = event === "completed" ? "✅ Process completed" : "❌ Process failed";
+    const exitLine = typeof exitCode === "number" ? `\nExit code: ${exitCode}` : "";
+    await notifySubscribers(session.id, {
+      title,
+      body: `${session.command}${exitLine}\nRuntime: ${runtime}`,
+      tag: session.code,
     });
   }
 

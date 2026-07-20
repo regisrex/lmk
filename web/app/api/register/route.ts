@@ -28,5 +28,5 @@ export async function POST(request: Request) {
     data: { sessionId: session.id, endpoint, auth, p256dh },
   });
 
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, command: session.command });
 }

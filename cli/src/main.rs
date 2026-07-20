@@ -126,7 +126,7 @@ async fn run_about(server: String, interval: String, command_parts: Vec<String>)
     println!("PID:\n{pid}\n");
     println!("Command:\n{command_str}\n");
     println!("Notification code:\n\n{code}\n");
-    println!("Open:\nhttps://lmk.app\n");
+    println!("Open:\n{server}\n");
     println!("Waiting for completion...\n");
 
     let mut sys = System::new();
